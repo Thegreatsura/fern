@@ -5925,6 +5925,17 @@
             }
           ],
           "description": "Relative filepath to a custom `robots.txt` file that Fern should host at `/robots.txt`,\noverriding the auto-generated version. Fern automatically appends a rule to disallow\nits internal `/api/fern-docs/` routes so they are excluded from crawler indexing."
+        },
+        "security-txt": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Relative filepath to a custom `security.txt` file (RFC 9116) that Fern should host at\n`/.well-known/security.txt`, replacing Fern's default, which lists Fern's security contact."
         }
       },
       "additionalProperties": false
@@ -7046,9 +7057,26 @@
     },
     "docs.SwitcherPlacement": {
       "type": "string",
+      "oneOf": [
+        {
+          "const": "header"
+        },
+        {
+          "const": "header-tabs",
+          "description": "The switchers will be placed in the header, but on the tabs row. If the tabs row is hidden, the switchers will be placed in the header instead."
+        },
+        {
+          "const": "sidebar"
+        }
+      ]
+    },
+    "docs.DevPortalPlacement": {
+      "type": "string",
       "enum": [
         "header",
-        "sidebar"
+        "sidebar",
+        "tabs",
+        "hidden"
       ]
     },
     "docs.ContentAlignment": {
@@ -7224,7 +7252,29 @@
               "type": "null"
             }
           ],
-          "description": "Set the placement of the version and language switcher\n\n@default: `header`\n\nNote: this setting is ignored when `disable-header` is set to true."
+          "description": "Set the placement of the product and version switchers\n\n@default: `header`\n\nNote: this setting is ignored when `disable-header` is set to true."
+        },
+        "dev-portal-placement": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/docs.DevPortalPlacement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set where the link to the developer portal is shown. The link only appears on\nsites that have the developer portal turned on.\n\n@default: `header`\n\nNote: `tabs` falls back to `header` on a site with no tabs, and `header` falls\nback to `sidebar` when `disable-header` is set to true."
+        },
+        "dev-portal-path": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The path the developer portal is served at, relative to the site's base path.\nA docs page at the same path takes priority over the portal.\n\n@default: `/developer-portal`"
         },
         "content-alignment": {
           "oneOf": [

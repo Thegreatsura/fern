@@ -170,6 +170,11 @@ export async function parseDocsConfiguration({
         absoluteFilepathToDocsConfig
     });
 
+    const securityTxtFilePromise = parseTextFile({
+        rawPath: agents?.securityTxt,
+        absoluteFilepathToDocsConfig
+    });
+
     const defaultLocale =
         rawDocsConfiguration.translations
             ?.map((t) => docsYml.DocsYmlSchemas.normalizeTranslationConfig(t))
@@ -206,6 +211,7 @@ export async function parseDocsConfiguration({
         llmsTxtFile,
         llmsFullTxtFile,
         robotsTxtFile,
+        securityTxtFile,
         translationPages,
         translationNavigationOverlays
     ] = await Promise.all([
@@ -220,6 +226,7 @@ export async function parseDocsConfiguration({
         llmsTxtFilePromise,
         llmsFullTxtFilePromise,
         robotsTxtFilePromise,
+        securityTxtFilePromise,
         translationPagesPromise,
         translationNavigationOverlaysPromise
     ]);
@@ -292,6 +299,7 @@ export async function parseDocsConfiguration({
         llmsTxtFile,
         llmsFullTxtFile,
         robotsTxtFile,
+        securityTxtFile,
         theme: resolvedTheme,
         globalTheme: rawDocsConfiguration.globalTheme,
         analyticsConfig: {
@@ -700,6 +708,25 @@ function convertVariantsLayout(
     };
 }
 
+function convertDevPortalPlacement(
+    placement: docsYml.RawSchemas.DevPortalPlacement | undefined
+): "HEADER" | "SIDEBAR" | "TABS" | "HIDDEN" | undefined {
+    switch (placement) {
+        case "header":
+            return "HEADER";
+        case "sidebar":
+            return "SIDEBAR";
+        case "tabs":
+            return "TABS";
+        case "hidden":
+            return "HIDDEN";
+        case undefined:
+            return undefined;
+        default:
+            assertNever(placement);
+    }
+}
+
 function convertLayoutConfig(
     layout: docsYml.RawSchemas.LayoutConfig | undefined,
     themeTabsAlignment: string | undefined,
@@ -738,7 +765,12 @@ function convertLayoutConfig(
                 : layout.searchbarPlacement === "header-tabs"
                   ? "HEADER_TABS"
                   : "SIDEBAR",
-        switcherPlacement: !layout.switcherPlacement || layout.switcherPlacement === "header" ? "HEADER" : "SIDEBAR",
+        switcherPlacement:
+            layout.switcherPlacement === "sidebar"
+                ? "SIDEBAR"
+                : layout.switcherPlacement === "header-tabs"
+                  ? "HEADER_TABS"
+                  : "HEADER",
         tabsPlacement: resolvedTabsPlacement ?? (layout.tabsPlacement === "header" ? "HEADER" : "SIDEBAR"),
         contentAlignment: layout.contentAlignment === "left" ? "LEFT" : "CENTER",
         headerPosition: layout.headerPosition === "static" ? "ABSOLUTE" : "FIXED",
@@ -787,6 +819,11 @@ function convertLayoutConfig(
         // height of the final step. Part of the `as unknown as` cast below until
         // the published FDR SDK adds the field.
         steps: layout.steps != null ? { showTrailingLine: layout.steps.showTrailingLine ?? false } : undefined,
+        // Passed through (no default; fern-platform shows the link in the header and serves
+        // the portal at /developer-portal when omitted). Part of the `as unknown as` cast
+        // below until the published FDR SDK adds the fields.
+        devPortalPlacement: convertDevPortalPlacement(layout.devPortalPlacement),
+        devPortalPath: layout.devPortalPath,
         tabsAlignment: resolvedTabsAlignment
     } as unknown as docsYml.ParsedDocsConfiguration["layout"];
 }

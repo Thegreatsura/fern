@@ -102,7 +102,9 @@ export const SearchbarPlacement = z.enum(["header", "header-tabs", "sidebar"]);
 
 export const TabsPlacement = z.enum(["header", "sidebar"]);
 
-export const SwitcherPlacement = z.enum(["header", "sidebar"]);
+export const SwitcherPlacement = z.enum(["header", "header-tabs", "sidebar"]);
+
+export const DevPortalPlacement = z.enum(["header", "sidebar", "tabs", "hidden"]);
 
 export const ContentAlignment = z.enum(["center", "left"]);
 
@@ -371,6 +373,8 @@ export const LayoutConfig = z.object({
     "tab-menu": TabMenuLayoutConfig.optional(),
     "tabs-placement": TabsPlacement.optional(),
     "switcher-placement": SwitcherPlacement.optional(),
+    "dev-portal-placement": DevPortalPlacement.optional(),
+    "dev-portal-path": z.string().optional(),
     "content-alignment": ContentAlignment.optional(),
     "header-position": HeaderPosition.optional(),
     "disable-header": z.boolean().optional(),
