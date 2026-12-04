@@ -1,4 +1,51 @@
 # yaml-language-server: $schema=../../../fern-versions-yml.schema.json
+- version: 5.239.1
+  changelogEntry:
+    - summary: |
+        Docs profiles: a page now gets the profile values that its `{% if %}` / `{% elif %}` tags read, even when the page never writes `${NAME}`, so those conditionals resolve on the published site.
+      type: fix
+  createdAt: "2026-12-03"
+  irVersion: 67
+- version: 5.239.0
+  changelogEntry:
+    - summary: |
+        Add a per-spec `base-url-name` setting for `group-multi-api-environments`. It sets the name of
+        the spec's base URL in each grouped environment and in its endpoints' `url`. Without it, the
+        name is still derived from the hostname of the spec's first server, so changing the hostname
+        (for example `api.acme.com` to `api.us1.acme.com`) renamed the URL from `acme` to `us1`.
+      type: feat
+    - summary: |
+        With `group-multi-api-environments: true`, `x-fern-audiences` on OpenAPI servers now applies to the
+        grouped environment, so an audience-filtered build (for example `audiences: [public]`) drops the
+        environments that aren't in that audience. Before, the audiences were lost when the environments were
+        grouped and every build kept every environment. If the APIs' servers for one environment declare
+        different audiences, the environment keeps only the audiences they share, with a warning.
+      type: fix
+    - summary: |
+        The CLI now warns when audience filtering removes the `default-environment`, instead of silently
+        generating an SDK with no default environment.
+      type: fix
+  createdAt: "2026-12-03"
+  irVersion: 67
+- version: 5.238.2
+  changelogEntry:
+    - summary: |
+        Apply settings on a generator's own `api.specs` block the same way as top-level spec settings.
+        Settings such as `prefer-undiscriminated-unions-with-literals`, `optional-additional-properties`,
+        `title-as-schema-name` and `message-naming` were previously dropped or only partially applied,
+        so per-generator specs produced different union shapes than the same spec declared at the top level.
+      type: fix
+  createdAt: "2026-12-03"
+  irVersion: 67
+- version: 5.238.1
+  changelogEntry:
+    - summary: |
+        `fern generate --docs` refuses to publish a docs site that has no pages and whose API definitions have no
+        endpoints, webhooks or channels, and says why, instead of publishing a site that only serves its 404 page
+        (usually a spec Fern could not turn into endpoints).
+      type: fix
+  createdAt: "2026-12-02"
+  irVersion: 67
 - version: 5.238.0
   changelogEntry:
     - summary: |
