@@ -356,6 +356,14 @@ function convertWebSocketChannel(
     channel: Ir.websocket.WebSocketChannel,
     ir: Ir.ir.IntermediateRepresentation
 ): FdrCjsSdk.api.v1.register.WebSocketChannel {
+    const environments =
+        ir.environments != null ? convertIrWebSocketEnvironments({ environmentsConfig: ir.environments, channel }) : [];
+    const channelEnvironment =
+        channel.baseUrl != null ? environments.find((env) => env.id === channel.baseUrl) : undefined;
+    const isKafka =
+        channelEnvironment != null
+            ? isKafkaBrokerUrl(channelEnvironment.baseUrl)
+            : environments.length > 0 && environments.every((env) => isKafkaBrokerUrl(env.baseUrl));
     let examples: FdrCjsSdk.api.v1.register.ExampleWebSocketSession[] = [];
     if (
         channel.v2Examples != null &&
@@ -386,7 +394,7 @@ function convertWebSocketChannel(
             (example): FdrCjsSdk.api.v1.register.ExampleWebSocketSession => ({
                 name: getOriginalNameOptional(example.name),
                 description: example.docs,
-                path: example.url,
+                path: isKafka ? example.url.replace(/^\/+/, "") : example.url,
                 pathParameters: example.pathParameters.reduce<
                     FdrCjsSdk.api.v1.register.ExampleWebSocketSession["pathParameters"]
                 >((pathParameters, irPathParameterExample) => {
@@ -425,10 +433,7 @@ function convertWebSocketChannel(
             ir.environments?.defaultEnvironment != null
                 ? FdrCjsSdk.EnvironmentId(ir.environments.defaultEnvironment)
                 : undefined,
-        environments:
-            ir.environments != null
-                ? convertIrWebSocketEnvironments({ environmentsConfig: ir.environments, channel })
-                : [],
+        environments,
         id: FdrCjsSdk.WebSocketId(getOriginalName(channel.name)),
         name: channel.displayName ?? startCase(getOriginalName(channel.name)),
         path: {
@@ -471,8 +476,9 @@ function convertWebSocketChannel(
             })
         ),
         examples,
-        includeInApiExplorer: channel.apiPlayground
-    };
+        includeInApiExplorer: channel.apiPlayground,
+        ...(isKafka ? { protocol: "kafka" as const } : {})
+    } as FdrCjsSdk.api.v1.register.WebSocketChannel;
 }
 
 function convertEndpointSecurity(
@@ -648,6 +654,11 @@ function convertIrEnvironments({
     }
 }
 
+function isKafkaBrokerUrl(url: string): boolean {
+    const lower = url.toLowerCase();
+    return lower.startsWith("kafka://") || lower.startsWith("kafka-secure://");
+}
+
 function convertIrWebSocketEnvironments({
     environmentsConfig,
     channel
@@ -662,7 +673,9 @@ function convertIrWebSocketEnvironments({
             return environmentsConfigValue.environments.map((singleBaseUrlEnvironment) => {
                 return {
                     id: FdrCjsSdk.EnvironmentId(singleBaseUrlEnvironment.id),
-                    baseUrl: replaceProtocol(singleBaseUrlEnvironment.url, "wss"),
+                    baseUrl: isKafkaBrokerUrl(singleBaseUrlEnvironment.url)
+                        ? singleBaseUrlEnvironment.url
+                        : replaceProtocol(singleBaseUrlEnvironment.url, "wss"),
                     audiences: singleBaseUrlEnvironment.audiences
                 };
             });
@@ -822,16 +835,26 @@ function convertRequestBody(irRequest: Ir.http.HttpRequestBody): FdrCjsSdk.api.v
                                     }
                                     return { type: "file", value: fileValue };
                                 },
-                                bodyProperty: (bodyProperty) => ({
-                                    type: "bodyProperty",
-                                    key: FdrCjsSdk.PropertyKey(getWireValue(bodyProperty.name)),
-                                    valueType: convertTypeReference(bodyProperty.valueType, bodyProperty.defaultValue),
-                                    contentType: bodyProperty.contentType,
-                                    description: bodyProperty.docs ?? undefined,
-                                    availability: convertIrAvailability(bodyProperty.availability),
-                                    exploded: bodyProperty.style === "exploded",
-                                    propertyAccess: undefined
-                                }),
+                                bodyProperty: (bodyProperty) => {
+                                    const wireValue = getWireValue(bodyProperty.name);
+                                    const originalName = getOriginalName(bodyProperty.name);
+                                    const isBracketedExplodedArray =
+                                        bodyProperty.style === "exploded" && wireValue === `${originalName}[]`;
+                                    return {
+                                        type: "bodyProperty",
+                                        key: FdrCjsSdk.PropertyKey(wireValue),
+                                        ...(isBracketedExplodedArray ? { displayName: originalName } : {}),
+                                        valueType: convertTypeReference(
+                                            bodyProperty.valueType,
+                                            bodyProperty.defaultValue
+                                        ),
+                                        contentType: bodyProperty.contentType,
+                                        description: bodyProperty.docs ?? undefined,
+                                        availability: convertIrAvailability(bodyProperty.availability),
+                                        exploded: bodyProperty.style === "exploded",
+                                        propertyAccess: undefined
+                                    };
+                                },
                                 _other: () => undefined
                             });
                         })
@@ -1277,16 +1300,24 @@ function convertV2HttpEndpointExample({
                                 }
                             },
                             bodyProperty: (bodyProperty) => {
+                                const wireValue = getWireValue(bodyProperty.name);
+                                const originalName = getOriginalName(bodyProperty.name);
+                                const example = Object.hasOwn(fullExample, wireValue)
+                                    ? fullExample[wireValue]
+                                    : bodyProperty.style === "exploded" &&
+                                        wireValue === `${originalName}[]` &&
+                                        Object.hasOwn(fullExample, originalName)
+                                      ? fullExample[originalName]
+                                      : undefined;
                                 if (bodyProperty.style === "exploded") {
-                                    const example = fullExample[getWireValue(bodyProperty.name)];
-                                    value[getWireValue(bodyProperty.name)] = {
+                                    value[wireValue] = {
                                         type: "exploded",
                                         value: Array.isArray(example) ? example : [example]
                                     };
                                 } else {
-                                    value[getWireValue(bodyProperty.name)] = {
+                                    value[wireValue] = {
                                         type: "json",
-                                        value: fullExample[getWireValue(bodyProperty.name)]
+                                        value: example
                                     };
                                 }
                             },
@@ -1484,16 +1515,24 @@ function convertHttpEndpointExample({
                                 }
                             },
                             bodyProperty: (bodyProperty) => {
+                                const wireValue = getWireValue(bodyProperty.name);
+                                const originalName = getOriginalName(bodyProperty.name);
+                                const example = Object.hasOwn(fullExample, wireValue)
+                                    ? fullExample[wireValue]
+                                    : bodyProperty.style === "exploded" &&
+                                        wireValue === `${originalName}[]` &&
+                                        Object.hasOwn(fullExample, originalName)
+                                      ? fullExample[originalName]
+                                      : undefined;
                                 if (bodyProperty.style === "exploded") {
-                                    const example = fullExample[getWireValue(bodyProperty.name)];
-                                    value[getWireValue(bodyProperty.name)] = {
+                                    value[wireValue] = {
                                         type: "exploded",
                                         value: Array.isArray(example) ? example : [example]
                                     };
                                 } else {
-                                    value[getWireValue(bodyProperty.name)] = {
+                                    value[wireValue] = {
                                         type: "json",
-                                        value: fullExample[getWireValue(bodyProperty.name)]
+                                        value: example
                                     };
                                 }
                             },
